@@ -1,0 +1,17 @@
+# Caddyfile - Reverse Proxy Configuration for Platform Backend
+:80 {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy backend:8080 {
+        health_uri /api/v1/health
+        health_interval 15s
+        health_timeout 5s
+    }
+}
