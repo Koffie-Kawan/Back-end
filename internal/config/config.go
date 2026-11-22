@@ -16,6 +16,7 @@ type Config struct {
 	AppEnv  string
 	AppPort string
 
+	DBDriver           string
 	DatabaseURL        string
 	DBMaxConns         int32
 	DBMinConns         int32
@@ -62,6 +63,7 @@ func Load() (*Config, error) {
 		AppName:            getEnv("APP_NAME", "platform-backend"),
 		AppEnv:             getEnv("APP_ENV", "development"),
 		AppPort:            getEnv("APP_PORT", "8080"),
+		DBDriver:           strings.ToLower(getEnv("DB_DRIVER", "auto")),
 		DatabaseURL:        getEnv("DATABASE_URL", "postgres://user:password@localhost:5432/platform_db?sslmode=disable"),
 		DBMaxConns:         int32(getEnvInt("DB_MAX_CONNS", 25)),
 		DBMinConns:         int32(getEnvInt("DB_MIN_CONNS", 5)),

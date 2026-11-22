@@ -31,3 +31,4 @@ RETURNING id, name, email, role, created_at, updated_at;
 -- name: DeleteUser :execrows
 DELETE FROM users
 WHERE id = $1;
+

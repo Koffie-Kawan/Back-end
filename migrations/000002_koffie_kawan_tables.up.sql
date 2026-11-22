@@ -1,0 +1,75 @@
+-- 000002_koffie_kawan_tables.up.sql
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(64) UNIQUE;
+CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
+
+CREATE TABLE IF NOT EXISTS menus (
+    id VARCHAR(64) PRIMARY KEY,
+    nama VARCHAR(120) NOT NULL UNIQUE,
+    kategori VARCHAR(64) NOT NULL,
+    grup VARCHAR(64) NOT NULL DEFAULT 'Minuman',
+    harga INTEGER NOT NULL CHECK (harga > 0),
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    foto TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS bahan (
+    id VARCHAR(64) PRIMARY KEY,
+    kode VARCHAR(32) NOT NULL UNIQUE,
+    nama VARCHAR(120) NOT NULL UNIQUE,
+    kategori VARCHAR(64) NOT NULL,
+    satuan VARCHAR(32) NOT NULL,
+    stok DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (stok >= 0),
+    min DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (min >= 0),
+    prediksi DOUBLE PRECISION NOT NULL DEFAULT 0,
+    expired VARCHAR(32) NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id VARCHAR(64) PRIMARY KEY,
+    code VARCHAR(64) NOT NULL UNIQUE,
+    seq INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    paid_at TIMESTAMPTZ,
+    source VARCHAR(32) NOT NULL DEFAULT 'Kasir',
+    customer VARCHAR(120) NOT NULL DEFAULT '',
+    total INTEGER NOT NULL DEFAULT 0,
+    payment_method VARCHAR(32),
+    paid BOOLEAN NOT NULL DEFAULT FALSE,
+    cash_received INTEGER,
+    change_amount INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(32) NOT NULL DEFAULT 'baru',
+    stock_applied BOOLEAN NOT NULL DEFAULT FALSE,
+    raw_text TEXT NOT NULL DEFAULT '',
+    cashier VARCHAR(100) NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id BIGSERIAL PRIMARY KEY,
+    order_id VARCHAR(64) NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    menu_id VARCHAR(64) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    price INTEGER NOT NULL,
+    qty INTEGER NOT NULL CHECK (qty > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items (order_id);
+
+CREATE TABLE IF NOT EXISTS stock_logs (
+    id VARCHAR(64) PRIMARY KEY,
+    at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    bahan_id VARCHAR(64) NOT NULL REFERENCES bahan(id) ON DELETE CASCADE,
+    type VARCHAR(32) NOT NULL,
+    qty DOUBLE PRECISION NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_logs_at ON stock_logs (at DESC);
+CREATE INDEX IF NOT EXISTS idx_stock_logs_bahan_id ON stock_logs (bahan_id);
+

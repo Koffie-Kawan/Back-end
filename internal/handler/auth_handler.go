@@ -52,7 +52,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	res, err := h.authService.Login(c.Request.Context(), req)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
-			response.Error(c, http.StatusUnauthorized, "Invalid email or password", nil)
+			response.Error(c, http.StatusUnauthorized, "Username atau password salah.", nil)
 			return
 		}
 		response.Error(c, http.StatusInternalServerError, "Failed to authenticate user", nil)

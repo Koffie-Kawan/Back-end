@@ -62,6 +62,18 @@ func (m *inMemoryUserRepo) GetByEmail(_ context.Context, email string) (*model.U
 	return nil, repository.ErrNotFound
 }
 
+func (m *inMemoryUserRepo) GetByUsername(_ context.Context, username string) (*model.User, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, u := range m.users {
+		if u.Username == username {
+			userCopy := u
+			return &userCopy, nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+
 func (m *inMemoryUserRepo) List(_ context.Context, limit, offset int) ([]model.User, int64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -119,6 +131,7 @@ func setupTestServer() (http.Handler, *security.JWTManager) {
 
 	authSvc := service.NewAuthService(repo, jwtManager)
 	userSvc := service.NewUserService(repo)
+	koffieSvc := service.NewKoffieService(repository.NewMemoryKoffieRepository())
 
 	engine := router.New(router.Dependencies{
 		Config:        cfg,
@@ -127,6 +140,7 @@ func setupTestServer() (http.Handler, *security.JWTManager) {
 		HealthHandler: handler.NewHealthHandler(cfg.AppName, cfg.AppEnv, nil),
 		AuthHandler:   handler.NewAuthHandler(authSvc),
 		UserHandler:   handler.NewUserHandler(userSvc),
+		KoffieHandler: handler.NewKoffieHandler(koffieSvc),
 	})
 
 	return engine, jwtManager

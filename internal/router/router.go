@@ -21,6 +21,7 @@ type Dependencies struct {
 	AuthHandler   *handler.AuthHandler
 	UserHandler   *handler.UserHandler
 	AIHandler     *handler.AIHandler
+	KoffieHandler *handler.KoffieHandler
 }
 
 // New initializes the Gin engine with global middlewares and /api/v1 routes.
@@ -54,7 +55,14 @@ func New(deps Dependencies) *gin.Engine {
 			auth.POST("/login", deps.AuthHandler.Login)
 		}
 
-		// Protected Routes
+		// Public Koffie Kawan Customer Routes (Chatbot & Menu Catalog)
+		if deps.KoffieHandler != nil {
+			v1.GET("/menus", deps.KoffieHandler.ListMenus)
+			v1.POST("/orders/chatbot", deps.KoffieHandler.CreateChatbotOrder)
+			v1.POST("/orders/chatbot/unrecognized", deps.KoffieHandler.CreateUnrecognizedChatOrder)
+		}
+
+		// Protected Staff Routes
 		protected := v1.Group("")
 		protected.Use(middleware.Authenticate(deps.JWTManager))
 		{
@@ -64,6 +72,41 @@ func New(deps Dependencies) *gin.Engine {
 				users.GET("/:id", deps.UserHandler.GetByID)
 				users.PUT("/:id", deps.UserHandler.Update)
 				users.DELETE("/:id", deps.UserHandler.Delete)
+			}
+
+			if deps.KoffieHandler != nil {
+				protected.GET("/bootstrap", deps.KoffieHandler.Bootstrap)
+				protected.POST("/reset-demo", deps.KoffieHandler.ResetDemo)
+
+				// Menu management (Pemilik)
+				menus := protected.Group("/menus")
+				menus.Use(middleware.AuthorizeRoles("pemilik"))
+				{
+					menus.POST("", deps.KoffieHandler.CreateMenu)
+					menus.PUT("/:id", deps.KoffieHandler.UpdateMenu)
+					menus.PATCH("/:id/toggle", deps.KoffieHandler.ToggleMenu)
+				}
+
+				// Bahan & Stok
+				bahan := protected.Group("/bahan")
+				{
+					bahan.GET("", deps.KoffieHandler.ListBahan)
+					bahan.POST("", deps.KoffieHandler.CreateBahan)
+					bahan.PUT("/:id", deps.KoffieHandler.UpdateBahan)
+					bahan.POST("/:id/in", deps.KoffieHandler.StockIn)
+					bahan.POST("/:id/out", deps.KoffieHandler.StockOut)
+				}
+				protected.GET("/stock-logs", deps.KoffieHandler.ListStockLogs)
+
+				// Pesanan / Orders
+				orders := protected.Group("/orders")
+				{
+					orders.GET("", deps.KoffieHandler.ListOrders)
+					orders.GET("/:id", deps.KoffieHandler.GetOrderByID)
+					orders.POST("", deps.KoffieHandler.CreateOrder)
+					orders.POST("/:id/pay", deps.KoffieHandler.PayOrder)
+					orders.PATCH("/:id/status", deps.KoffieHandler.UpdateOrderStatus)
+				}
 			}
 
 			if deps.AIHandler != nil {
@@ -77,4 +120,3 @@ func New(deps Dependencies) *gin.Engine {
 
 	return r
 }
-

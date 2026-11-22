@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/koffi-kawan/platform-backend/internal/config"
 	"github.com/koffi-kawan/platform-backend/internal/handler"
 	"github.com/koffi-kawan/platform-backend/internal/repository"
@@ -32,40 +33,66 @@ func main() {
 		slog.String("app", cfg.AppName),
 		slog.String("env", cfg.AppEnv),
 		slog.String("port", cfg.AppPort),
+		slog.String("db_driver", cfg.DBDriver),
 	)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	dbPool, err := database.NewPostgresPool(ctx, database.Config{
-		URL:             cfg.DatabaseURL,
-		MaxConns:        cfg.DBMaxConns,
-		MinConns:        cfg.DBMinConns,
-		MaxConnLifetime: cfg.DBMaxConnLifetime,
-		MaxConnIdleTime: cfg.DBMaxConnIdleTime,
-	})
-	if err != nil {
-		log.Error("failed to initialize PostgreSQL connection pool", slog.Any("error", err))
-		os.Exit(1)
+	var (
+		dbPool     *pgxpool.Pool
+		userRepo   repository.UserRepository
+		koffieRepo repository.KoffieRepository
+	)
+
+	if cfg.DBDriver != "memory" {
+		pool, pgErr := database.NewPostgresPool(ctx, database.Config{
+			URL:             cfg.DatabaseURL,
+			MaxConns:        cfg.DBMaxConns,
+			MinConns:        cfg.DBMinConns,
+			MaxConnLifetime: cfg.DBMaxConnLifetime,
+			MaxConnIdleTime: cfg.DBMaxConnIdleTime,
+		})
+		if pgErr != nil {
+			if cfg.DBDriver == "postgres" || cfg.AppEnv == "production" {
+				log.Error("failed to initialize PostgreSQL connection pool", slog.Any("error", pgErr))
+				os.Exit(1)
+			}
+			log.Warn("PostgreSQL unreachable in development mode; falling back to in-memory repository", slog.Any("error", pgErr))
+		} else {
+			dbPool = pool
+			defer dbPool.Close()
+			log.Info("connected to PostgreSQL database")
+		}
 	}
-	defer dbPool.Close()
-	log.Info("connected to PostgreSQL database")
+
+	if dbPool != nil {
+		userRepo = repository.NewUserRepository(dbPool)
+		koffieRepo = repository.NewPostgresKoffieRepository(dbPool)
+	} else {
+		log.Info("using in-memory repository with default Koffie Kawan seed data")
+		userRepo = repository.NewMemoryUserRepository()
+		koffieRepo = repository.NewMemoryKoffieRepository()
+	}
 
 	// Security & Auth Manager
 	jwtManager := security.NewJWTManager(cfg.JWTSecret, cfg.JWTExpiresIn, cfg.AppName)
 
-	// Repositories
-	userRepo := repository.NewUserRepository(dbPool)
-
 	// Services
 	authService := service.NewAuthService(userRepo, jwtManager)
 	userService := service.NewUserService(userRepo)
+	koffieService := service.NewKoffieService(koffieRepo)
 	aiService := service.NewAIService(cfg.AIServiceURL, cfg.AIServiceAPIKey, cfg.AIServiceTimeout)
 
 	// Handlers
-	healthHandler := handler.NewHealthHandler(cfg.AppName, cfg.AppEnv, dbPool)
+	var pinger handler.DBPinger
+	if dbPool != nil {
+		pinger = dbPool
+	}
+	healthHandler := handler.NewHealthHandler(cfg.AppName, cfg.AppEnv, pinger)
 	authHandler := handler.NewAuthHandler(authService)
 	userHandler := handler.NewUserHandler(userService)
+	koffieHandler := handler.NewKoffieHandler(koffieService)
 	aiHandler := handler.NewAIHandler(aiService)
 
 	// Router
@@ -76,6 +103,7 @@ func main() {
 		HealthHandler: healthHandler,
 		AuthHandler:   authHandler,
 		UserHandler:   userHandler,
+		KoffieHandler: koffieHandler,
 		AIHandler:     aiHandler,
 	})
 
@@ -112,4 +140,3 @@ func main() {
 
 	log.Info("server exited gracefully")
 }
-

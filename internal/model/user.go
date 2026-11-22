@@ -5,6 +5,7 @@ import "time"
 // User represents a domain user entity.
 type User struct {
 	ID           string    `json:"id"`
+	Username     string    `json:"username"`
 	Name         string    `json:"name"`
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"-"`
@@ -15,20 +16,23 @@ type User struct {
 
 // RegisterRequest represents the payload for user registration.
 type RegisterRequest struct {
+	Username string `json:"username" binding:"omitempty,min=2,max=64"`
 	Name     string `json:"name" binding:"required,min=2,max=100"`
 	Email    string `json:"email" binding:"required,email,max=255"`
 	Password string `json:"password" binding:"required,min=8,max=72"`
 }
 
-// LoginRequest represents the payload for user authentication.
+// LoginRequest represents the payload for user authentication (supports username or email).
 type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
+	Username string `json:"username" binding:"omitempty"`
+	Email    string `json:"email" binding:"omitempty"`
 	Password string `json:"password" binding:"required"`
 }
 
 // AuthResponse represents the payload returned after login/registration.
 type AuthResponse struct {
 	AccessToken string `json:"access_token"`
+	Token       string `json:"token"`
 	User        User   `json:"user"`
 }
 
@@ -52,4 +56,3 @@ type PaginatedUsers struct {
 	Limit      int    `json:"limit"`
 	TotalPages int    `json:"total_pages"`
 }
-

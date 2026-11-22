@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	ErrInvalidCredentials = errors.New("invalid email or password")
-	ErrEmailAlreadyTaken  = errors.New("email is already registered")
+	ErrInvalidCredentials = errors.New("Username atau password salah.")
+	ErrEmailAlreadyTaken  = errors.New("Email sudah terdaftar.")
 )
 
 // AuthService defines business logic for user authentication and registration.
@@ -52,13 +52,21 @@ func (s *authService) Register(ctx context.Context, req model.RegisterRequest) (
 		return nil, err
 	}
 
+	username := strings.ToLower(strings.TrimSpace(req.Username))
+	if username == "" {
+		if idx := strings.Index(email, "@"); idx > 0 {
+			username = email[:idx]
+		}
+	}
+
 	now := time.Now().UTC()
 	user := &model.User{
 		ID:           uuid.NewString(),
+		Username:     username,
 		Name:         strings.TrimSpace(req.Name),
 		Email:        email,
 		PasswordHash: hashedPassword,
-		Role:         "user",
+		Role:         "kasir",
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
@@ -74,14 +82,34 @@ func (s *authService) Register(ctx context.Context, req model.RegisterRequest) (
 
 	return &model.AuthResponse{
 		AccessToken: token,
+		Token:       token,
 		User:        *user,
 	}, nil
 }
 
 func (s *authService) Login(ctx context.Context, req model.LoginRequest) (*model.AuthResponse, error) {
-	email := strings.ToLower(strings.TrimSpace(req.Email))
+	identifier := strings.ToLower(strings.TrimSpace(req.Username))
+	if identifier == "" {
+		identifier = strings.ToLower(strings.TrimSpace(req.Email))
+	}
+	if identifier == "" {
+		return nil, ErrInvalidCredentials
+	}
 
-	user, err := s.userRepo.GetByEmail(ctx, email)
+	var (
+		user *model.User
+		err  error
+	)
+
+	if strings.Contains(identifier, "@") {
+		user, err = s.userRepo.GetByEmail(ctx, identifier)
+	} else {
+		user, err = s.userRepo.GetByUsername(ctx, identifier)
+		if errors.Is(err, repository.ErrNotFound) {
+			user, err = s.userRepo.GetByEmail(ctx, identifier)
+		}
+	}
+
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, ErrInvalidCredentials
@@ -101,7 +129,7 @@ func (s *authService) Login(ctx context.Context, req model.LoginRequest) (*model
 
 	return &model.AuthResponse{
 		AccessToken: token,
+		Token:       token,
 		User:        *user,
 	}, nil
 }
-
