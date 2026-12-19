@@ -10,7 +10,7 @@ import (
 	"github.com/koffi-kawan/platform-backend/pkg/response"
 )
 
-// AIHandler handles HTTP requests destined for the internal AI Service.
+// AIHandler handles raw HTTP requests destined for the internal AI Service.
 type AIHandler struct {
 	aiService service.AIService
 }
@@ -30,8 +30,13 @@ func (h *AIHandler) Inference(c *gin.Context) {
 
 	res, err := h.aiService.RunInference(c.Request.Context(), req)
 	if err != nil {
+		var badReq *service.AIBadRequestError
+		if errors.As(err, &badReq) {
+			response.Error(c, badReq.StatusCode, badReq.Message, nil)
+			return
+		}
 		if errors.Is(err, service.ErrAIServiceUnavailable) {
-			response.Error(c, http.StatusBadGateway, "AI service is currently unavailable", nil)
+			response.Error(c, http.StatusBadGateway, "Asisten AI sedang tidak aktif atau bermasalah, silakan input manual.", nil)
 			return
 		}
 		response.Error(c, http.StatusInternalServerError, "Failed to process AI request", nil)
@@ -40,4 +45,3 @@ func (h *AIHandler) Inference(c *gin.Context) {
 
 	response.Success(c, http.StatusOK, "AI inference completed", res)
 }
-

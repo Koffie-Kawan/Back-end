@@ -43,11 +43,22 @@ func Authenticate(jwtManager *security.JWTManager) gin.HandlerFunc {
 	}
 }
 
+func normalizeRole(r string) string {
+	switch strings.ToLower(strings.TrimSpace(r)) {
+	case "owner", "pemilik":
+		return "owner"
+	case "cashier", "kasir":
+		return "cashier"
+	default:
+		return strings.ToLower(strings.TrimSpace(r))
+	}
+}
+
 // AuthorizeRoles restricts endpoint access to users possessing one of the allowed roles.
 func AuthorizeRoles(allowedRoles ...string) gin.HandlerFunc {
 	roleMap := make(map[string]bool, len(allowedRoles))
 	for _, r := range allowedRoles {
-		roleMap[r] = true
+		roleMap[normalizeRole(r)] = true
 	}
 
 	return func(c *gin.Context) {
@@ -58,7 +69,7 @@ func AuthorizeRoles(allowedRoles ...string) gin.HandlerFunc {
 		}
 
 		role, ok := roleVal.(string)
-		if !ok || !roleMap[role] {
+		if !ok || !roleMap[normalizeRole(role)] {
 			response.Error(c, http.StatusForbidden, "Insufficient permissions", nil)
 			return
 		}

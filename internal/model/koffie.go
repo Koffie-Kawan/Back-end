@@ -1,136 +1,163 @@
 package model
 
-// Menu represents a Koffie Kawan menu item.
+// Menu represents a Koffie Kawan menu item (aligned with Frontend & Excel catalog).
 type Menu struct {
-	ID       string  `json:"id"`
-	Nama     string  `json:"nama"`
-	Kategori string  `json:"kategori"`
-	Grup     string  `json:"grup"`
-	Harga    int     `json:"harga"`
-	Aktif    bool    `json:"aktif"`
-	Foto     *string `json:"foto"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Price    int    `json:"price"`
+	Active   bool   `json:"active"`
+	Image    string `json:"image,omitempty"`
 }
 
-// SaveMenuRequest represents payload for creating or updating a menu item.
-type SaveMenuRequest struct {
-	Nama     string  `json:"nama"`
-	Harga    float64 `json:"harga"`
-	Kategori string  `json:"kategori"`
-	Grup     string  `json:"grup"`
-	Foto     *string `json:"foto"`
-	HasFoto  bool    `json:"-"`
+// MenuRequest represents payload for creating or updating a menu item.
+type MenuRequest struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Price    int    `json:"price"`
+	Active   *bool  `json:"active"`
+	Image    string `json:"image"`
 }
 
-// Bahan represents a raw material / ingredient in inventory.
-type Bahan struct {
-	ID       string  `json:"id"`
-	Kode     string  `json:"kode"`
-	Nama     string  `json:"nama"`
-	Kategori string  `json:"kategori"`
-	Satuan   string  `json:"satuan"`
-	Stok     float64 `json:"stok"`
-	Min      float64 `json:"min"`
-	Prediksi float64 `json:"prediksi"`
-	Expired  string  `json:"expired"`
+// Ingredient represents one of the 21 raw materials / ingredients.
+type Ingredient struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Category   string   `json:"category"`
+	Unit       string   `json:"unit"`
+	RecipeUnit string   `json:"recipeUnit"`
+	Contents   float64  `json:"contents"`
+	BuyPrice   int      `json:"buyPrice"`
+	Stock      *float64 `json:"stock"`
+	Minimum    *float64 `json:"minimum"`
 }
 
-// CreateBahanRequest represents payload for creating a new ingredient with initial stock.
-type CreateBahanRequest struct {
-	Nama     string  `json:"nama"`
-	Kategori string  `json:"kategori"`
-	Satuan   string  `json:"satuan"`
-	Qty      float64 `json:"qty"`
-	Min      float64 `json:"min"`
-	Expired  string  `json:"expired"`
-	Note     string  `json:"note"`
+// IngredientRequest represents payload for creating or updating ingredient metadata.
+type IngredientRequest struct {
+	Name       string  `json:"name"`
+	Category   string  `json:"category"`
+	Unit       string  `json:"unit"`
+	RecipeUnit string  `json:"recipeUnit"`
+	Contents   float64 `json:"contents"`
+	BuyPrice   int     `json:"buyPrice"`
 }
 
-// UpdateBahanRequest represents payload for updating ingredient stock/min/expired.
-type UpdateBahanRequest struct {
-	Stok    float64 `json:"stok"`
-	Min     float64 `json:"min"`
-	Expired string  `json:"expired"`
+// StockMutationRequest represents payload for setting initial stock or recording stock in/out.
+type StockMutationRequest struct {
+	Mode     string   `json:"mode"` // "initial" | "in" | "out"
+	Quantity float64  `json:"quantity"`
+	Minimum  *float64 `json:"minimum"`
+	Reason   string   `json:"reason"`
 }
 
-// StockAdjustRequest represents payload for stock-in or stock-out operations.
-type StockAdjustRequest struct {
-	Qty  float64 `json:"qty"`
-	Note string  `json:"note"`
+// Recipe represents an ingredient dosage per 1 serving of a menu item.
+type Recipe struct {
+	ID             string  `json:"id"`
+	MenuID         string  `json:"menuId"`
+	MenuName       string  `json:"menuName"`
+	IngredientID   string  `json:"ingredientId"`
+	IngredientName string  `json:"ingredientName"`
+	Quantity       float64 `json:"quantity"`
+	Unit           string  `json:"unit"`
 }
 
-// StockLog represents an inventory movement record.
-type StockLog struct {
-	ID      string  `json:"id"`
-	At      string  `json:"at"`
-	BahanID string  `json:"bahanId"`
-	Type    string  `json:"type"`
-	Qty     float64 `json:"qty"`
-	Note    string  `json:"note"`
+// RecipeRequest represents payload for creating or updating a recipe row.
+type RecipeRequest struct {
+	MenuID       string  `json:"menuId"`
+	IngredientID string  `json:"ingredientId"`
+	Quantity     float64 `json:"quantity"`
 }
 
-// OrderItem represents a line item inside an order.
-type OrderItem struct {
-	MenuID string `json:"menuId"`
-	Name   string `json:"name"`
-	Price  int    `json:"price"`
-	Qty    int    `json:"qty"`
+// TransactionItem represents a line item in a transaction.
+type TransactionItem struct {
+	MenuID    string `json:"menuId"`
+	MenuName  string `json:"menuName"`
+	Category  string `json:"category"`
+	Quantity  int    `json:"quantity"`
+	UnitPrice int    `json:"unitPrice"`
+	Total     int    `json:"total"`
 }
 
-// Order represents a Koffie Kawan transaction/order.
-type Order struct {
-	ID            string      `json:"id"`
-	Code          string      `json:"code"`
-	CreatedAt     string      `json:"createdAt"`
-	PaidAt        *string     `json:"paidAt"`
-	Source        string      `json:"source"`
-	Customer      string      `json:"customer"`
-	Items         []OrderItem `json:"items"`
-	Total         int         `json:"total"`
-	PaymentMethod *string     `json:"paymentMethod"`
-	Paid          bool        `json:"paid"`
-	CashReceived  *int        `json:"cashReceived"`
-	Change        int         `json:"change"`
-	Status        string      `json:"status"`
-	StockApplied  bool        `json:"stockApplied"`
-	RawText       string      `json:"rawText,omitempty"`
-	Cashier       string      `json:"cashier"`
+// Transaction represents a completed or recorded Koffie Kawan order/transaction.
+type Transaction struct {
+	ID            string            `json:"id"`
+	Date          string            `json:"date"`
+	Items         []TransactionItem `json:"items"`
+	Total         int               `json:"total"`
+	PaymentMethod string            `json:"paymentMethod"`
+	CustomerName  string            `json:"customerName,omitempty"`
+	ServedBy      string            `json:"servedBy"`
+	Source        string            `json:"source"`
+	CashReceived  *int              `json:"cashReceived,omitempty"`
+	Change        int               `json:"change,omitempty"`
+	StockDeducted bool              `json:"stockDeducted"`
+	RawText       string            `json:"rawText,omitempty"`
 }
 
-// CreateOrderRequest represents payload for creating an order (Kasir or Chatbot).
-type CreateOrderRequest struct {
-	Source        string      `json:"source"`
-	Customer      string      `json:"customer"`
-	Items         []OrderItem `json:"items"`
-	Pay           bool        `json:"pay"`
-	PaymentMethod *string     `json:"paymentMethod"`
-	CashReceived  *int        `json:"cashReceived"`
-	Cashier       string      `json:"cashier"`
-	ReplaceID     *string     `json:"replaceId"`
-	Status        string      `json:"status"`
+// CreateTransactionItemInput accepts item payloads from POS or Chatbot draft confirmation.
+type CreateTransactionItemInput struct {
+	MenuID   string `json:"menuId"`
+	Quantity int    `json:"quantity"`
+	Qty      int    `json:"qty"`
 }
 
-// PayOrderRequest represents payload for paying an unpaid order.
-type PayOrderRequest struct {
-	PaymentMethod string `json:"paymentMethod"`
-	CashReceived  *int   `json:"cashReceived"`
-	Cashier       string `json:"cashier"`
+// CreateTransactionRequest represents payload for creating a transaction (POS or AI Chatbot draft).
+type CreateTransactionRequest struct {
+	Items         []CreateTransactionItemInput `json:"items"`
+	PaymentMethod string                       `json:"paymentMethod"`
+	CustomerName  string                       `json:"customerName"`
+	CashReceived  *int                         `json:"cashReceived"`
+	ServedBy      string                       `json:"servedBy"`
+	Source        string                       `json:"source"`
+	RawText       string                       `json:"rawText"`
+	ChatLogID     *int64                       `json:"chatLogId"`
 }
 
-// UpdateOrderStatusRequest represents payload for updating an order's status.
-type UpdateOrderStatusRequest struct {
-	Status string `json:"status"`
+// Movement represents an inventory movement record.
+type Movement struct {
+	ID             string   `json:"id"`
+	TransactionID  string   `json:"transactionId,omitempty"`
+	IngredientID   string   `json:"ingredientId"`
+	IngredientName string   `json:"ingredientName"`
+	Type           string   `json:"type"`
+	Quantity       float64  `json:"quantity"`
+	Before         *float64 `json:"before"`
+	After          float64  `json:"after"`
+	Date           string   `json:"date"`
+	Reason         string   `json:"reason"`
 }
 
-// UnrecognizedChatOrderRequest represents payload for an unrecognized customer chat order.
-type UnrecognizedChatOrderRequest struct {
-	RawText string `json:"rawText"`
+// AIChatRequest represents a user message sent from Frontend Assistant to POST /api/v1/ai/chat.
+type AIChatRequest struct {
+	Message   string `json:"message" binding:"required"`
+	SessionID string `json:"session_id"`
 }
 
-// BootstrapData represents the full operational state synced to the frontend store.
+// AIChatLog represents a stored Gen-AI interaction record.
+type AIChatLog struct {
+	ID               int64                  `json:"id"`
+	SessionID        string                 `json:"sessionId"`
+	UserID           string                 `json:"userId,omitempty"`
+	Role             string                 `json:"role"`
+	Message          string                 `json:"message"`
+	Intent           string                 `json:"intent"`
+	Confidence       float64                `json:"confidence"`
+	Reply            string                 `json:"reply"`
+	OrderDraft       map[string]interface{} `json:"orderDraft,omitempty"`
+	Sources          interface{}            `json:"sources,omitempty"`
+	NeedsManualInput bool                   `json:"needsManualInput"`
+	FallbackUsed     bool                   `json:"fallbackUsed"`
+	LatencyMs        int                    `json:"latencyMs"`
+	ConfirmedOrderID *string                `json:"confirmedOrderId,omitempty"`
+	CreatedAt        string                 `json:"createdAt"`
+}
+
+// BootstrapData represents the complete management state returned to the React Frontend.
 type BootstrapData struct {
-	Menu      []Menu     `json:"menu"`
-	Bahan     []Bahan    `json:"bahan"`
-	Orders    []Order    `json:"orders"`
-	StockLogs []StockLog `json:"stockLogs"`
+	Menus        []Menu        `json:"menus"`
+	Ingredients  []Ingredient  `json:"ingredients"`
+	Recipes      []Recipe      `json:"recipes"`
+	Transactions []Transaction `json:"transactions"`
+	Movements    []Movement    `json:"movements"`
+	AIHistory    []AIChatLog   `json:"aiHistory"`
 }
-

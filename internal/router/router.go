@@ -55,14 +55,12 @@ func New(deps Dependencies) *gin.Engine {
 			auth.POST("/login", deps.AuthHandler.Login)
 		}
 
-		// Public Koffie Kawan Customer Routes (Chatbot & Menu Catalog)
+		// Public Menu Catalog
 		if deps.KoffieHandler != nil {
 			v1.GET("/menus", deps.KoffieHandler.ListMenus)
-			v1.POST("/orders/chatbot", deps.KoffieHandler.CreateChatbotOrder)
-			v1.POST("/orders/chatbot/unrecognized", deps.KoffieHandler.CreateUnrecognizedChatOrder)
 		}
 
-		// Protected Staff Routes
+		// Protected Staff Routes (Owner & Cashier)
 		protected := v1.Group("")
 		protected.Use(middleware.Authenticate(deps.JWTManager))
 		{
@@ -78,42 +76,72 @@ func New(deps Dependencies) *gin.Engine {
 				protected.GET("/bootstrap", deps.KoffieHandler.Bootstrap)
 				protected.POST("/reset-demo", deps.KoffieHandler.ResetDemo)
 
-				// Menu management (Pemilik)
+				// Menus management (Owner / Pemilik)
 				menus := protected.Group("/menus")
-				menus.Use(middleware.AuthorizeRoles("pemilik"))
+				menus.Use(middleware.AuthorizeRoles("owner", "pemilik"))
 				{
 					menus.POST("", deps.KoffieHandler.CreateMenu)
 					menus.PUT("/:id", deps.KoffieHandler.UpdateMenu)
 					menus.PATCH("/:id/toggle", deps.KoffieHandler.ToggleMenu)
+					menus.DELETE("/:id", deps.KoffieHandler.DeleteMenu)
 				}
 
-				// Bahan & Stok
-				bahan := protected.Group("/bahan")
+				// Ingredients & Stock Movements
+				protected.GET("/ingredients", deps.KoffieHandler.ListIngredients)
+				protected.GET("/movements", deps.KoffieHandler.ListMovements)
+				ingredientsOwner := protected.Group("/ingredients")
+				ingredientsOwner.Use(middleware.AuthorizeRoles("owner", "pemilik"))
 				{
-					bahan.GET("", deps.KoffieHandler.ListBahan)
-					bahan.POST("", deps.KoffieHandler.CreateBahan)
-					bahan.PUT("/:id", deps.KoffieHandler.UpdateBahan)
-					bahan.POST("/:id/in", deps.KoffieHandler.StockIn)
-					bahan.POST("/:id/out", deps.KoffieHandler.StockOut)
+					ingredientsOwner.POST("", deps.KoffieHandler.CreateIngredient)
+					ingredientsOwner.PUT("/:id", deps.KoffieHandler.UpdateIngredient)
+					ingredientsOwner.POST("/:id/stock", deps.KoffieHandler.MutateStock)
+					ingredientsOwner.DELETE("/:id", deps.KoffieHandler.DeleteIngredient)
 				}
-				protected.GET("/stock-logs", deps.KoffieHandler.ListStockLogs)
 
-				// Pesanan / Orders
+				// Recipes
+				protected.GET("/recipes", deps.KoffieHandler.ListRecipes)
+				recipesOwner := protected.Group("/recipes")
+				recipesOwner.Use(middleware.AuthorizeRoles("owner", "pemilik"))
+				{
+					recipesOwner.POST("", deps.KoffieHandler.CreateRecipe)
+					recipesOwner.PUT("/:id", deps.KoffieHandler.UpdateRecipe)
+					recipesOwner.DELETE("/:id", deps.KoffieHandler.DeleteRecipe)
+				}
+
+				// Transactions / POS Orders (accessible by both Owner and Cashier)
+				txs := protected.Group("/transactions")
+				{
+					txs.GET("", deps.KoffieHandler.ListTransactions)
+					txs.GET("/:id", deps.KoffieHandler.GetTransactionByID)
+					txs.POST("", deps.KoffieHandler.CreateTransaction)
+				}
+				// Alias /orders -> /transactions for backward compatibility with API_CONTRACT.md
 				orders := protected.Group("/orders")
 				{
-					orders.GET("", deps.KoffieHandler.ListOrders)
-					orders.GET("/:id", deps.KoffieHandler.GetOrderByID)
-					orders.POST("", deps.KoffieHandler.CreateOrder)
-					orders.POST("/:id/pay", deps.KoffieHandler.PayOrder)
-					orders.PATCH("/:id/status", deps.KoffieHandler.UpdateOrderStatus)
+					orders.GET("", deps.KoffieHandler.ListTransactions)
+					orders.GET("/:id", deps.KoffieHandler.GetTransactionByID)
+					orders.POST("", deps.KoffieHandler.CreateTransaction)
 				}
-			}
 
-			if deps.AIHandler != nil {
-				ai := protected.Group("/ai")
+				// AI Business Assistant Chat & History (accessible by both Owner and Cashier; role enforced via JWT)
+				aiGroup := protected.Group("/ai")
 				{
-					ai.POST("/inference", deps.AIHandler.Inference)
+					aiGroup.POST("/chat", deps.KoffieHandler.ChatWithAI)
+					aiGroup.GET("/history", deps.KoffieHandler.ListAIHistory)
+					aiGroup.DELETE("/history", deps.KoffieHandler.ClearAIHistory)
+					if deps.AIHandler != nil {
+						aiGroup.POST("/inference", deps.AIHandler.Inference)
+					}
 				}
+
+				// Data Science Stock Prediction & Analytics (Owner / Pemilik)
+				analyticsGroup := protected.Group("/analytics")
+				analyticsGroup.Use(middleware.AuthorizeRoles("owner", "pemilik"))
+				{
+					analyticsGroup.GET("/stock-prediction", deps.KoffieHandler.StockPrediction)
+				}
+			} else if deps.AIHandler != nil {
+				protected.POST("/ai/inference", deps.AIHandler.Inference)
 			}
 		}
 	}

@@ -17,6 +17,16 @@ var (
 	ErrAIServiceUnavailable = errors.New("ai service is temporarily unavailable")
 )
 
+// AIBadRequestError carries a 4xx error message returned by the Python AI Service.
+type AIBadRequestError struct {
+	StatusCode int
+	Message    string
+}
+
+func (e *AIBadRequestError) Error() string {
+	return e.Message
+}
+
 // AIService defines communication with the external Python/FastAPI AI Service.
 type AIService interface {
 	RunInference(ctx context.Context, req model.AIInferenceRequest) (*model.AIInferenceResponse, error)
@@ -79,9 +89,15 @@ func (s *aiService) RunInference(ctx context.Context, req model.AIInferenceReque
 	}
 
 	if resp.StatusCode >= http.StatusBadRequest {
-		return &aiResp, fmt.Errorf("ai service returned status %d: %s", resp.StatusCode, aiResp.Error)
+		msg := strings.TrimSpace(aiResp.Error)
+		if msg == "" {
+			msg = fmt.Sprintf("Layanan AI menolak permintaan (HTTP %d).", resp.StatusCode)
+		}
+		return &aiResp, &AIBadRequestError{
+			StatusCode: resp.StatusCode,
+			Message:    msg,
+		}
 	}
 
 	return &aiResp, nil
 }
-

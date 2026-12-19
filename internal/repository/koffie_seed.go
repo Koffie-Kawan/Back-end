@@ -2,126 +2,178 @@ package repository
 
 import (
 	"fmt"
-	"time"
+	"strings"
 
 	"github.com/koffi-kawan/platform-backend/internal/model"
 )
 
-func strPtr(s string) *string { return &s }
-func intPtr(i int) *int       { return &i }
-
-// DefaultSeedMenus returns the initial Koffie Kawan menu catalog.
+// DefaultSeedMenus returns the 26 Koffie Kawan menus matching Excel & Frontend initialData.js.
 func DefaultSeedMenus() []model.Menu {
-	return []model.Menu{
-		{ID: "m1", Nama: "Kopi Susu Kawan", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m2", Nama: "Kopi Susu Jawa", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m3", Nama: "Kopi Susu Pisang", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m4", Nama: "Yakult", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 23000, Aktif: true},
-		{ID: "m5", Nama: "Mango Yakult", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 23000, Aktif: true},
-		{ID: "m6", Nama: "Lychee Yakult", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 23000, Aktif: true},
-		{ID: "m7", Nama: "Kiwi Yakult", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 23000, Aktif: true},
-		{ID: "m8", Nama: "Choco Banana", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m9", Nama: "Choco Hazelnut", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m10", Nama: "Choco Origin", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m11", Nama: "Chococinno", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m12", Nama: "Choco Pandan", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m13", Nama: "Redvelvet", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m14", Nama: "Matcha", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m15", Nama: "Strawberry", Kategori: "Non-Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m16", Nama: "Americano", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m17", Nama: "Long Black", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m18", Nama: "Cappuccino", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m19", Nama: "Coffee Latte", Kategori: "Kopi", Grup: "Minuman", Harga: 21000, Aktif: true},
-		{ID: "m20", Nama: "Caramel", Kategori: "Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m21", Nama: "Pandan", Kategori: "Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m22", Nama: "Hazelnut", Kategori: "Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m23", Nama: "Vanilla", Kategori: "Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m24", Nama: "Butterscotch", Kategori: "Kopi", Grup: "Minuman", Harga: 24000, Aktif: true},
-		{ID: "m25", Nama: "Extra Espresso", Kategori: "Add-on", Grup: "Add-on", Harga: 4000, Aktif: true},
-		{ID: "m26", Nama: "Extra Sirup", Kategori: "Add-on", Grup: "Add-on", Harga: 6000, Aktif: true},
+	rows := []struct {
+		name     string
+		category string
+		price    int
+	}{
+		{"Kopi Susu Kawan", "Minuman", 21000},
+		{"Kopi Susu Jawa", "Minuman", 21000},
+		{"Kopi Susu Pisang", "Minuman", 21000},
+		{"Yakult", "Minuman", 23000},
+		{"Mango Yakult", "Minuman", 23000},
+		{"Lychee Yakult", "Minuman", 23000},
+		{"Kiwi Yakult", "Minuman", 23000},
+		{"Choco Banana", "Minuman", 24000},
+		{"Choco Hazelnut", "Minuman", 24000},
+		{"Choco Origin", "Minuman", 24000},
+		{"Chococinno", "Minuman", 24000},
+		{"Choco Pandan", "Minuman", 24000},
+		{"Redvelvet", "Minuman", 24000},
+		{"Matcha", "Minuman", 24000},
+		{"Strawberry", "Minuman", 24000},
+		{"Americano", "Minuman", 21000},
+		{"Long Black", "Minuman", 21000},
+		{"Cappuccino", "Minuman", 21000},
+		{"Coffee Latte", "Minuman", 21000},
+		{"Caramel", "Minuman", 24000},
+		{"Pandan", "Minuman", 24000},
+		{"Hazelnut", "Minuman", 24000},
+		{"Vanilla", "Minuman", 24000},
+		{"Butterscotch", "Minuman", 24000},
+		{"Extra Espresso", "Add-on", 4000},
+		{"Extra Sirup", "Add-on", 6000},
 	}
-}
 
-// DefaultSeedBahan returns the initial Koffie Kawan raw materials.
-func DefaultSeedBahan() []model.Bahan {
-	return []model.Bahan{
-		{ID: "b1", Kode: "BHN-001", Nama: "Sirup", Kategori: "Pemanis/Perasa", Satuan: "Botol", Stok: 2, Min: 3, Prediksi: 4},
-		{ID: "b2", Kode: "BHN-002", Nama: "Susu UHT", Kategori: "Produk Susu", Satuan: "Kotak", Stok: 4, Min: 5, Prediksi: 8},
-		{ID: "b3", Kode: "BHN-003", Nama: "Susu Kental Manis (SKM)", Kategori: "Produk Susu", Satuan: "Kaleng", Stok: 6, Min: 3, Prediksi: 3},
-		{ID: "b4", Kode: "BHN-004", Nama: "Gula Aren", Kategori: "Pemanis", Satuan: "Kg", Stok: 2, Min: 1, Prediksi: 2},
-		{ID: "b5", Kode: "BHN-005", Nama: "Gula Pasir", Kategori: "Pemanis", Satuan: "Kg", Stok: 5, Min: 2, Prediksi: 2},
-		{ID: "b6", Kode: "BHN-006", Nama: "Biji Kopi", Kategori: "Kopi", Satuan: "Kg", Stok: 4, Min: 2, Prediksi: 3},
-	}
-}
-
-// OrderCodeFor generates a TRX-YYMMDD-NNN formatted transaction code.
-func OrderCodeFor(t time.Time, seq int) string {
-	return fmt.Sprintf("TRX-%02d%02d%02d-%03d", t.Year()%100, int(t.Month()), t.Day(), seq)
-}
-
-// DefaultSeedOrders returns sample historical & today's orders so Pesanan & Laporan are immediately populated.
-func DefaultSeedOrders() ([]model.Order, int) {
-	now := time.Now()
-	at := func(h, m int) string {
-		d := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, now.Location())
-		if d.After(now) {
-			d = now.Add(-30 * time.Minute)
+	out := make([]model.Menu, len(rows))
+	for i, r := range rows {
+		out[i] = model.Menu{
+			ID:       fmt.Sprintf("MNU-%03d", i+1),
+			Name:     r.name,
+			Category: r.category,
+			Price:    r.price,
+			Active:   true,
 		}
-		return d.UTC().Format(time.RFC3339)
 	}
-
-	t1 := at(9, 50)
-	t2 := at(10, 15)
-	t3 := at(10, 42)
-	t4 := at(10, 58)
-
-	orders := []model.Order{
-		{
-			ID: "o1", Code: OrderCodeFor(now.AddDate(0, 0, -2), 1),
-			CreatedAt: now.AddDate(0, 0, -2).UTC().Format(time.RFC3339), PaidAt: strPtr(now.AddDate(0, 0, -2).UTC().Format(time.RFC3339)),
-			Source: "Kasir", Items: []model.OrderItem{{MenuID: "m21", Name: "Pandan", Price: 24000, Qty: 2}},
-			Total: 48000, PaymentMethod: strPtr("Tunai"), Paid: true, CashReceived: intPtr(50000), Change: 2000,
-			Status: "selesai", StockApplied: true, Cashier: "Kasir",
-		},
-		{
-			ID: "o2", Code: OrderCodeFor(now.AddDate(0, 0, -1), 2),
-			CreatedAt: now.AddDate(0, 0, -1).UTC().Format(time.RFC3339), PaidAt: strPtr(now.AddDate(0, 0, -1).UTC().Format(time.RFC3339)),
-			Source: "Kasir", Items: []model.OrderItem{{MenuID: "m2", Name: "Kopi Susu Jawa", Price: 21000, Qty: 2}},
-			Total: 42000, PaymentMethod: strPtr("QRIS"), Paid: true,
-			Status: "selesai", StockApplied: true, Cashier: "Kasir",
-		},
-		{
-			ID: "o3", Code: OrderCodeFor(now, 3),
-			CreatedAt: t1, Source: "Chatbot", Items: []model.OrderItem{},
-			Total: 0, Paid: false, Status: "perlu_manual", StockApplied: false,
-			RawText: "kopi susu yg biasa 2 sama minuman yg ijo itu", Cashier: "",
-		},
-		{
-			ID: "o4", Code: OrderCodeFor(now, 4),
-			CreatedAt: t2, PaidAt: strPtr(t2), Source: "Kasir",
-			Items: []model.OrderItem{{MenuID: "m18", Name: "Cappuccino", Price: 21000, Qty: 1}},
-			Total: 21000, PaymentMethod: strPtr("Tunai"), Paid: true, CashReceived: intPtr(50000), Change: 29000,
-			Status: "selesai", StockApplied: true, Cashier: "Kasir",
-		},
-		{
-			ID: "o5", Code: OrderCodeFor(now, 5),
-			CreatedAt: t3, PaidAt: strPtr(t3), Source: "Kasir",
-			Items: []model.OrderItem{{MenuID: "m2", Name: "Kopi Susu Jawa", Price: 21000, Qty: 2}},
-			Total: 42000, PaymentMethod: strPtr("QRIS"), Paid: true,
-			Status: "diproses", StockApplied: true, Cashier: "Kasir",
-		},
-		{
-			ID: "o6", Code: OrderCodeFor(now, 6),
-			CreatedAt: t4, Source: "Chatbot", Customer: "Rani",
-			Items: []model.OrderItem{
-				{MenuID: "m16", Name: "Americano", Price: 21000, Qty: 1},
-				{MenuID: "m4", Name: "Yakult", Price: 23000, Qty: 1},
-			},
-			Total: 44000, PaymentMethod: strPtr("QRIS"), Paid: false,
-			Status: "baru", StockApplied: false, Cashier: "",
-		},
-	}
-
-	return orders, len(orders)
+	return out
 }
 
+// DefaultSeedIngredients returns the 21 Koffie Kawan raw materials matching Excel & AI Chatbot catalog.
+func DefaultSeedIngredients() []model.Ingredient {
+	rows := []struct {
+		name       string
+		category   string
+		unit       string
+		recipeUnit string
+		contents   float64
+		buyPrice   int
+	}{
+		{"Biji Kopi", "Kopi", "Kg", "gr", 1000, 150000},
+		{"Susu UHT", "Produk Susu", "Kotak", "ml", 1000, 18000},
+		{"Susu Kental Manis (SKM)", "Produk Susu", "Kaleng", "gr", 370, 13000},
+		{"Gula Aren", "Pemanis", "Kg", "gr", 1000, 35000},
+		{"Gula Pasir", "Pemanis", "Kg", "gr", 1000, 17000},
+		{"Yakult", "Produk Susu", "Pak", "botol", 5, 11000},
+		{"Sirup Pisang", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Mangga", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Lychee", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Kiwi", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Strawberry", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Pandan", "Pemanis/Perasa", "Botol", "ml", 750, 65000},
+		{"Sirup Hazelnut", "Pemanis/Perasa", "Botol", "ml", 750, 90000},
+		{"Sirup Vanilla", "Pemanis/Perasa", "Botol", "ml", 750, 90000},
+		{"Sirup Caramel", "Pemanis/Perasa", "Botol", "ml", 750, 90000},
+		{"Sirup Butterscotch", "Pemanis/Perasa", "Botol", "ml", 750, 90000},
+		{"Bubuk Cokelat", "Bubuk Rasa", "Kg", "gr", 1000, 85000},
+		{"Bubuk Matcha", "Bubuk Rasa", "Kg", "gr", 1000, 180000},
+		{"Bubuk Redvelvet", "Bubuk Rasa", "Kg", "gr", 1000, 95000},
+		{"Es Batu", "Pendukung", "Kg", "gr", 1000, 3000},
+		{"Gelas Plastik", "Kemasan", "Pak", "pcs", 50, 25000},
+	}
+
+	out := make([]model.Ingredient, len(rows))
+	for i, r := range rows {
+		out[i] = model.Ingredient{
+			ID:         fmt.Sprintf("BHN-%03d", i+1),
+			Name:       r.name,
+			Category:   r.category,
+			Unit:       r.unit,
+			RecipeUnit: r.recipeUnit,
+			Contents:   r.contents,
+			BuyPrice:   r.buyPrice,
+			Stock:      nil,
+			Minimum:    nil,
+		}
+	}
+	return out
+}
+
+// DefaultSeedRecipes returns the 112 recipe dosages linking the 26 menus to the 21 ingredients.
+func DefaultSeedRecipes() []model.Recipe {
+	menus := DefaultSeedMenus()
+	ingredients := DefaultSeedIngredients()
+	ingMap := make(map[string]model.Ingredient, len(ingredients))
+	for _, ing := range ingredients {
+		ingMap[ing.ID] = ing
+	}
+
+	type tuple struct {
+		code string
+		qty  float64
+	}
+	recipeRows := [][]tuple{
+		{{"001", 18}, {"002", 100}, {"003", 20}, {"004", 15}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"004", 25}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"007", 20}, {"020", 120}, {"021", 1}},
+		{{"006", 2}, {"005", 10}, {"020", 120}, {"021", 1}},
+		{{"006", 2}, {"008", 20}, {"020", 120}, {"021", 1}},
+		{{"006", 2}, {"009", 20}, {"020", 120}, {"021", 1}},
+		{{"006", 2}, {"010", 20}, {"020", 120}, {"021", 1}},
+		{{"017", 30}, {"007", 15}, {"002", 120}, {"020", 120}, {"021", 1}},
+		{{"017", 30}, {"013", 15}, {"002", 120}, {"020", 120}, {"021", 1}},
+		{{"017", 40}, {"002", 120}, {"020", 120}, {"021", 1}},
+		{{"017", 30}, {"001", 18}, {"002", 100}, {"020", 120}, {"021", 1}},
+		{{"017", 30}, {"012", 15}, {"002", 120}, {"020", 120}, {"021", 1}},
+		{{"019", 30}, {"002", 120}, {"003", 15}, {"020", 120}, {"021", 1}},
+		{{"018", 15}, {"002", 120}, {"005", 15}, {"020", 120}, {"021", 1}},
+		{{"011", 25}, {"002", 120}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"020", 150}, {"021", 1}},
+		{{"001", 18}, {"020", 150}, {"021", 1}},
+		{{"001", 18}, {"002", 120}, {"005", 10}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 150}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"015", 20}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"012", 20}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"013", 20}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"014", 20}, {"020", 120}, {"021", 1}},
+		{{"001", 18}, {"002", 100}, {"016", 20}, {"020", 120}, {"021", 1}},
+		{{"001", 9}},
+		{{"014", 10}},
+	}
+
+	out := make([]model.Recipe, 0, 112)
+	seq := 1
+	for mIdx, rows := range recipeRows {
+		menu := menus[mIdx]
+		for _, r := range rows {
+			ingID := "BHN-" + r.code
+			ing := ingMap[ingID]
+			out = append(out, model.Recipe{
+				ID:             fmt.Sprintf("RSP-%03d", seq),
+				MenuID:         menu.ID,
+				MenuName:       menu.Name,
+				IngredientID:   ing.ID,
+				IngredientName: ing.Name,
+				Quantity:       r.qty,
+				Unit:           ing.RecipeUnit,
+			})
+			seq++
+		}
+	}
+	return out
+}
+
+// TransactionIDFor formats a TRX-YYMMDD-NNN identifier.
+func TransactionIDFor(dateStr string, seq int) string {
+	clean := strings.ReplaceAll(dateStr, "-", "")
+	if len(clean) >= 8 {
+		clean = clean[2:8]
+	}
+	return fmt.Sprintf("TRX-%s-%03d", clean, seq)
+}

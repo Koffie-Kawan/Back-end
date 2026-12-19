@@ -131,7 +131,7 @@ func setupTestServer() (http.Handler, *security.JWTManager) {
 
 	authSvc := service.NewAuthService(repo, jwtManager)
 	userSvc := service.NewUserService(repo)
-	koffieSvc := service.NewKoffieService(repository.NewMemoryKoffieRepository())
+	koffieSvc := service.NewKoffieService(repository.NewMemoryKoffieRepository(), nil)
 
 	engine := router.New(router.Dependencies{
 		Config:        cfg,

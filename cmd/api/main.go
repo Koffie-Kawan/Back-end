@@ -69,6 +69,11 @@ func main() {
 	if dbPool != nil {
 		userRepo = repository.NewUserRepository(dbPool)
 		koffieRepo = repository.NewPostgresKoffieRepository(dbPool)
+		if err := repository.EnsurePostgresSchemaAndSeed(ctx, dbPool, userRepo, koffieRepo); err != nil {
+			log.Error("failed to bootstrap PostgreSQL schema/seed", slog.Any("error", err))
+			os.Exit(1)
+		}
+		log.Info("PostgreSQL schema and initial Koffie Kawan dataset verified")
 	} else {
 		log.Info("using in-memory repository with default Koffie Kawan seed data")
 		userRepo = repository.NewMemoryUserRepository()
@@ -81,8 +86,8 @@ func main() {
 	// Services
 	authService := service.NewAuthService(userRepo, jwtManager)
 	userService := service.NewUserService(userRepo)
-	koffieService := service.NewKoffieService(koffieRepo)
 	aiService := service.NewAIService(cfg.AIServiceURL, cfg.AIServiceAPIKey, cfg.AIServiceTimeout)
+	koffieService := service.NewKoffieService(koffieRepo, aiService)
 
 	// Handlers
 	var pinger handler.DBPinger

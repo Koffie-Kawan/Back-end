@@ -222,8 +222,9 @@ func NewMemoryUserRepository() UserRepository {
 		password string
 		role     string
 	}{
-		{"pemilik", "Pemilik", "pemilik@koffiekawan.id", "pemilik123", "pemilik"},
-		{"kasir", "Kasir", "kasir@koffiekawan.id", "kasir123", "kasir"},
+		{"owner", "Pemilik", "owner@koffiekawan.com", "owner123", "owner"},
+		{"pemilik", "Pemilik", "pemilik@koffiekawan.id", "pemilik123", "owner"},
+		{"kasir", "Kasir", "kasir@koffiekawan.com", "kasir123", "cashier"},
 	}
 
 	for _, acc := range seedAccounts {

@@ -1,18 +1,18 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/koffi-kawan/platform-backend/internal/middleware"
 	"github.com/koffi-kawan/platform-backend/internal/model"
 	"github.com/koffi-kawan/platform-backend/internal/repository"
 	"github.com/koffi-kawan/platform-backend/internal/service"
 	"github.com/koffi-kawan/platform-backend/pkg/response"
 )
 
-// KoffieHandler handles HTTP requests for Koffie Kawan operations (menus, bahan, orders, stock logs).
+// KoffieHandler handles HTTP requests for Koffie Kawan management & AI chat endpoints.
 type KoffieHandler struct {
 	svc service.KoffieService
 }
@@ -28,6 +28,15 @@ func handleKoffieError(c *gin.Context, err error, fallbackMsg string) {
 		response.Error(c, http.StatusBadRequest, valErr.Message, nil)
 		return
 	}
+	var aiBadReq *service.AIBadRequestError
+	if errors.As(err, &aiBadReq) {
+		response.Error(c, aiBadReq.StatusCode, aiBadReq.Message, nil)
+		return
+	}
+	if errors.Is(err, service.ErrAIServiceUnavailable) {
+		response.Error(c, http.StatusBadGateway, "Asisten AI sedang tidak aktif atau bermasalah, silakan input manual.", nil)
+		return
+	}
 	if errors.Is(err, repository.ErrNotFound) {
 		response.Error(c, http.StatusNotFound, "Data tidak ditemukan.", nil)
 		return
@@ -35,9 +44,27 @@ func handleKoffieError(c *gin.Context, err error, fallbackMsg string) {
 	response.Error(c, http.StatusInternalServerError, fallbackMsg, nil)
 }
 
+func currentUserID(c *gin.Context) string {
+	if v, ok := c.Get(middleware.ContextUserIDKey); ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+func currentUserRole(c *gin.Context) string {
+	if v, ok := c.Get(middleware.ContextRoleKey); ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return "cashier"
+}
+
 // Bootstrap handles GET /api/v1/bootstrap.
 func (h *KoffieHandler) Bootstrap(c *gin.Context) {
-	data, err := h.svc.Bootstrap(c.Request.Context())
+	data, err := h.svc.Bootstrap(c.Request.Context(), currentUserID(c))
 	if err != nil {
 		handleKoffieError(c, err, "Gagal memuat data operasional")
 		return
@@ -45,9 +72,18 @@ func (h *KoffieHandler) Bootstrap(c *gin.Context) {
 	response.Success(c, http.StatusOK, "Data berhasil dimuat", data)
 }
 
-/* ---------------- Menu ---------------- */
+// ResetDemo handles POST /api/v1/reset-demo.
+func (h *KoffieHandler) ResetDemo(c *gin.Context) {
+	data, err := h.svc.ResetDemoData(c.Request.Context(), currentUserID(c))
+	if err != nil {
+		handleKoffieError(c, err, "Gagal mereset data demo")
+		return
+	}
+	response.Success(c, http.StatusOK, "Data demo berhasil direset", data)
+}
 
-// ListMenus handles GET /api/v1/menus.
+/* ---------------- Menus ---------------- */
+
 func (h *KoffieHandler) ListMenus(c *gin.Context) {
 	menus, err := h.svc.ListMenus(c.Request.Context())
 	if err != nil {
@@ -57,43 +93,27 @@ func (h *KoffieHandler) ListMenus(c *gin.Context) {
 	response.Success(c, http.StatusOK, "Daftar menu berhasil dimuat", menus)
 }
 
-func decodeSaveMenuRequest(c *gin.Context) (model.SaveMenuRequest, error) {
-	raw := make(map[string]json.RawMessage)
-	if err := c.ShouldBindJSON(&raw); err != nil {
-		return model.SaveMenuRequest{}, err
-	}
-	var req model.SaveMenuRequest
-	rawBytes, _ := json.Marshal(raw)
-	if err := json.Unmarshal(rawBytes, &req); err != nil {
-		return model.SaveMenuRequest{}, err
-	}
-	_, req.HasFoto = raw["foto"]
-	return req, nil
-}
-
-// CreateMenu handles POST /api/v1/menus.
 func (h *KoffieHandler) CreateMenu(c *gin.Context) {
-	req, err := decodeSaveMenuRequest(c)
-	if err != nil {
+	var req model.MenuRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
 		response.Error(c, http.StatusBadRequest, "Format data menu tidak valid.", nil)
 		return
 	}
-	menu, err := h.svc.SaveMenu(c.Request.Context(), "", req)
+	menu, err := h.svc.CreateMenu(c.Request.Context(), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal menyimpan menu")
+		handleKoffieError(c, err, "Gagal menambahkan menu")
 		return
 	}
 	response.Success(c, http.StatusCreated, "Menu berhasil ditambahkan", menu)
 }
 
-// UpdateMenu handles PUT /api/v1/menus/:id.
 func (h *KoffieHandler) UpdateMenu(c *gin.Context) {
-	req, err := decodeSaveMenuRequest(c)
-	if err != nil {
+	var req model.MenuRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
 		response.Error(c, http.StatusBadRequest, "Format data menu tidak valid.", nil)
 		return
 	}
-	menu, err := h.svc.SaveMenu(c.Request.Context(), c.Param("id"), req)
+	menu, err := h.svc.UpdateMenu(c.Request.Context(), c.Param("id"), req)
 	if err != nil {
 		handleKoffieError(c, err, "Gagal memperbarui menu")
 		return
@@ -101,7 +121,6 @@ func (h *KoffieHandler) UpdateMenu(c *gin.Context) {
 	response.Success(c, http.StatusOK, "Menu berhasil diperbarui", menu)
 }
 
-// ToggleMenu handles PATCH /api/v1/menus/:id/toggle.
 func (h *KoffieHandler) ToggleMenu(c *gin.Context) {
 	menu, err := h.svc.ToggleMenu(c.Request.Context(), c.Param("id"))
 	if err != nil {
@@ -111,191 +130,207 @@ func (h *KoffieHandler) ToggleMenu(c *gin.Context) {
 	response.Success(c, http.StatusOK, "Status menu diperbarui", menu)
 }
 
-/* ---------------- Bahan & Stok ---------------- */
-
-// ListBahan handles GET /api/v1/bahan.
-func (h *KoffieHandler) ListBahan(c *gin.Context) {
-	list, err := h.svc.ListBahan(c.Request.Context())
-	if err != nil {
-		handleKoffieError(c, err, "Gagal memuat daftar bahan")
+func (h *KoffieHandler) DeleteMenu(c *gin.Context) {
+	if err := h.svc.DeleteMenu(c.Request.Context(), c.Param("id")); err != nil {
+		handleKoffieError(c, err, "Gagal menghapus menu")
 		return
 	}
-	response.Success(c, http.StatusOK, "Daftar bahan berhasil dimuat", list)
+	response.Success(c, http.StatusOK, "Menu berhasil dihapus", nil)
 }
 
-// CreateBahan handles POST /api/v1/bahan.
-func (h *KoffieHandler) CreateBahan(c *gin.Context) {
-	var req model.CreateBahanRequest
+/* ---------------- Ingredients & Stock ---------------- */
+
+func (h *KoffieHandler) ListIngredients(c *gin.Context) {
+	list, err := h.svc.ListIngredients(c.Request.Context())
+	if err != nil {
+		handleKoffieError(c, err, "Gagal memuat daftar bahan baku")
+		return
+	}
+	response.Success(c, http.StatusOK, "Daftar bahan baku berhasil dimuat", list)
+}
+
+func (h *KoffieHandler) CreateIngredient(c *gin.Context) {
+	var req model.IngredientRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data bahan tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format data bahan baku tidak valid.", nil)
 		return
 	}
-	b, err := h.svc.CreateBahanWithStock(c.Request.Context(), req)
+	ing, err := h.svc.CreateIngredient(c.Request.Context(), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal menambahkan bahan baru")
+		handleKoffieError(c, err, "Gagal menambahkan bahan baku")
 		return
 	}
-	response.Success(c, http.StatusCreated, "Bahan baru berhasil ditambahkan", b)
+	response.Success(c, http.StatusCreated, "Bahan baku berhasil ditambahkan", ing)
 }
 
-// UpdateBahan handles PUT /api/v1/bahan/:id.
-func (h *KoffieHandler) UpdateBahan(c *gin.Context) {
-	var req model.UpdateBahanRequest
+func (h *KoffieHandler) UpdateIngredient(c *gin.Context) {
+	var req model.IngredientRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data bahan tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format data bahan baku tidak valid.", nil)
 		return
 	}
-	b, err := h.svc.UpdateBahan(c.Request.Context(), c.Param("id"), req)
+	ing, err := h.svc.UpdateIngredient(c.Request.Context(), c.Param("id"), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal memperbarui bahan")
+		handleKoffieError(c, err, "Gagal memperbarui bahan baku")
 		return
 	}
-	response.Success(c, http.StatusOK, "Bahan berhasil diperbarui", b)
+	response.Success(c, http.StatusOK, "Bahan baku berhasil diperbarui", ing)
 }
 
-// StockIn handles POST /api/v1/bahan/:id/in.
-func (h *KoffieHandler) StockIn(c *gin.Context) {
-	var req model.StockAdjustRequest
+func (h *KoffieHandler) MutateStock(c *gin.Context) {
+	var req model.StockMutationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data stok masuk tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format perubahan stok tidak valid.", nil)
 		return
 	}
-	b, err := h.svc.StockIn(c.Request.Context(), c.Param("id"), req)
+	ing, mov, err := h.svc.MutateStock(c.Request.Context(), c.Param("id"), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal mencatat stok masuk")
+		handleKoffieError(c, err, "Gagal memperbarui stok bahan baku")
 		return
 	}
-	response.Success(c, http.StatusOK, "Stok masuk berhasil dicatat", b)
+	response.Success(c, http.StatusOK, "Stok berhasil diperbarui", gin.H{
+		"ingredient": ing,
+		"movement":   mov,
+	})
 }
 
-// StockOut handles POST /api/v1/bahan/:id/out.
-func (h *KoffieHandler) StockOut(c *gin.Context) {
-	var req model.StockAdjustRequest
+func (h *KoffieHandler) DeleteIngredient(c *gin.Context) {
+	if err := h.svc.DeleteIngredient(c.Request.Context(), c.Param("id")); err != nil {
+		handleKoffieError(c, err, "Gagal menghapus bahan baku")
+		return
+	}
+	response.Success(c, http.StatusOK, "Bahan baku berhasil dihapus", nil)
+}
+
+func (h *KoffieHandler) ListMovements(c *gin.Context) {
+	list, err := h.svc.ListMovements(c.Request.Context())
+	if err != nil {
+		handleKoffieError(c, err, "Gagal memuat riwayat pergerakan stok")
+		return
+	}
+	response.Success(c, http.StatusOK, "Riwayat pergerakan stok berhasil dimuat", list)
+}
+
+/* ---------------- Recipes ---------------- */
+
+func (h *KoffieHandler) ListRecipes(c *gin.Context) {
+	list, err := h.svc.ListRecipes(c.Request.Context())
+	if err != nil {
+		handleKoffieError(c, err, "Gagal memuat daftar resep")
+		return
+	}
+	response.Success(c, http.StatusOK, "Daftar resep berhasil dimuat", list)
+}
+
+func (h *KoffieHandler) CreateRecipe(c *gin.Context) {
+	var req model.RecipeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data stok keluar tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format resep tidak valid.", nil)
 		return
 	}
-	b, err := h.svc.StockOut(c.Request.Context(), c.Param("id"), req)
+	rec, err := h.svc.CreateRecipe(c.Request.Context(), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal mencatat stok keluar")
+		handleKoffieError(c, err, "Gagal menambahkan resep")
 		return
 	}
-	response.Success(c, http.StatusOK, "Stok keluar berhasil dicatat", b)
+	response.Success(c, http.StatusCreated, "Resep berhasil ditambahkan", rec)
 }
 
-// ListStockLogs handles GET /api/v1/stock-logs.
-func (h *KoffieHandler) ListStockLogs(c *gin.Context) {
-	logs, err := h.svc.ListStockLogs(c.Request.Context())
-	if err != nil {
-		handleKoffieError(c, err, "Gagal memuat riwayat stok")
-		return
-	}
-	response.Success(c, http.StatusOK, "Riwayat stok berhasil dimuat", logs)
-}
-
-/* ---------------- Pesanan / Orders ---------------- */
-
-// ListOrders handles GET /api/v1/orders.
-func (h *KoffieHandler) ListOrders(c *gin.Context) {
-	orders, err := h.svc.ListOrders(c.Request.Context())
-	if err != nil {
-		handleKoffieError(c, err, "Gagal memuat daftar pesanan")
-		return
-	}
-	response.Success(c, http.StatusOK, "Daftar pesanan berhasil dimuat", orders)
-}
-
-// GetOrderByID handles GET /api/v1/orders/:id.
-func (h *KoffieHandler) GetOrderByID(c *gin.Context) {
-	order, err := h.svc.GetOrderByID(c.Request.Context(), c.Param("id"))
-	if err != nil {
-		handleKoffieError(c, err, "Gagal memuat detail pesanan")
-		return
-	}
-	response.Success(c, http.StatusOK, "Detail pesanan berhasil dimuat", order)
-}
-
-// CreateOrder handles POST /api/v1/orders.
-func (h *KoffieHandler) CreateOrder(c *gin.Context) {
-	var req model.CreateOrderRequest
+func (h *KoffieHandler) UpdateRecipe(c *gin.Context) {
+	var req model.RecipeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data pesanan tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format resep tidak valid.", nil)
 		return
 	}
-	order, err := h.svc.CreateOrder(c.Request.Context(), req)
+	rec, err := h.svc.UpdateRecipe(c.Request.Context(), c.Param("id"), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal membuat pesanan")
+		handleKoffieError(c, err, "Gagal memperbarui resep")
 		return
 	}
-	response.Success(c, http.StatusCreated, "Pesanan berhasil dibuat", order)
+	response.Success(c, http.StatusOK, "Resep berhasil diperbarui", rec)
 }
 
-// PayOrder handles POST /api/v1/orders/:id/pay.
-func (h *KoffieHandler) PayOrder(c *gin.Context) {
-	var req model.PayOrderRequest
+func (h *KoffieHandler) DeleteRecipe(c *gin.Context) {
+	if err := h.svc.DeleteRecipe(c.Request.Context(), c.Param("id")); err != nil {
+		handleKoffieError(c, err, "Gagal menghapus resep")
+		return
+	}
+	response.Success(c, http.StatusOK, "Resep berhasil dihapus", nil)
+}
+
+/* ---------------- Transactions ---------------- */
+
+func (h *KoffieHandler) ListTransactions(c *gin.Context) {
+	list, err := h.svc.ListTransactions(c.Request.Context())
+	if err != nil {
+		handleKoffieError(c, err, "Gagal memuat daftar transaksi")
+		return
+	}
+	response.Success(c, http.StatusOK, "Daftar transaksi berhasil dimuat", list)
+}
+
+func (h *KoffieHandler) GetTransactionByID(c *gin.Context) {
+	tx, err := h.svc.GetTransactionByID(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		handleKoffieError(c, err, "Gagal memuat detail transaksi")
+		return
+	}
+	response.Success(c, http.StatusOK, "Detail transaksi berhasil dimuat", tx)
+}
+
+func (h *KoffieHandler) CreateTransaction(c *gin.Context) {
+	var req model.CreateTransactionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format data pembayaran tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Format data transaksi tidak valid.", nil)
 		return
 	}
-	order, err := h.svc.PayOrder(c.Request.Context(), c.Param("id"), req)
+	tx, err := h.svc.CreateTransaction(c.Request.Context(), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal memproses pembayaran")
+		handleKoffieError(c, err, "Gagal menyimpan transaksi")
 		return
 	}
-	response.Success(c, http.StatusOK, "Pembayaran berhasil dicatat", order)
+	response.Success(c, http.StatusCreated, "Transaksi berhasil disimpan", tx)
 }
 
-// UpdateOrderStatus handles PATCH /api/v1/orders/:id/status.
-func (h *KoffieHandler) UpdateOrderStatus(c *gin.Context) {
-	var req model.UpdateOrderStatusRequest
+/* ---------------- AI Assistant Chat ---------------- */
+
+func (h *KoffieHandler) ChatWithAI(c *gin.Context) {
+	var req model.AIChatRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format status pesanan tidak valid.", nil)
+		response.Error(c, http.StatusBadRequest, "Pesan tidak boleh kosong.", nil)
 		return
 	}
-	if err := h.svc.SetOrderStatus(c.Request.Context(), c.Param("id"), req.Status); err != nil {
-		handleKoffieError(c, err, "Gagal memperbarui status pesanan")
-		return
-	}
-	response.Success(c, http.StatusOK, "Status pesanan berhasil diperbarui", nil)
-}
-
-// CreateChatbotOrder handles POST /api/v1/orders/chatbot (public customer endpoint).
-func (h *KoffieHandler) CreateChatbotOrder(c *gin.Context) {
-	var req model.CreateOrderRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format pesanan chatbot tidak valid.", nil)
-		return
-	}
-	order, err := h.svc.CreateChatbotOrder(c.Request.Context(), req)
+	logEntry, err := h.svc.ChatWithAI(c.Request.Context(), currentUserID(c), currentUserRole(c), req)
 	if err != nil {
-		handleKoffieError(c, err, "Gagal membuat pesanan chatbot")
+		handleKoffieError(c, err, "Asisten AI sedang bermasalah, silakan input manual.")
 		return
 	}
-	response.Success(c, http.StatusCreated, "Pesanan chatbot berhasil dibuat", order)
+	response.Success(c, http.StatusOK, "Analisis AI selesai", logEntry)
 }
 
-// CreateUnrecognizedChatOrder handles POST /api/v1/orders/chatbot/unrecognized (public customer endpoint).
-func (h *KoffieHandler) CreateUnrecognizedChatOrder(c *gin.Context) {
-	var req model.UnrecognizedChatOrderRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "Format pesan tidak valid.", nil)
-		return
-	}
-	order, err := h.svc.CreateUnrecognizedChatOrder(c.Request.Context(), req.RawText)
+func (h *KoffieHandler) ListAIHistory(c *gin.Context) {
+	logs, err := h.svc.ListAIHistory(c.Request.Context(), currentUserID(c))
 	if err != nil {
-		handleKoffieError(c, err, "Gagal mencatat pesanan manual")
+		handleKoffieError(c, err, "Gagal memuat riwayat percakapan AI")
 		return
 	}
-	response.Success(c, http.StatusCreated, "Pesanan diteruskan ke kasir", order)
+	response.Success(c, http.StatusOK, "Riwayat percakapan AI berhasil dimuat", logs)
 }
 
-// ResetDemo handles POST /api/v1/reset-demo.
-func (h *KoffieHandler) ResetDemo(c *gin.Context) {
-	data, err := h.svc.ResetDemoData(c.Request.Context())
+func (h *KoffieHandler) ClearAIHistory(c *gin.Context) {
+	if err := h.svc.ClearAIHistory(c.Request.Context(), currentUserID(c)); err != nil {
+		handleKoffieError(c, err, "Gagal menghapus riwayat percakapan AI")
+		return
+	}
+	response.Success(c, http.StatusOK, "Riwayat percakapan AI berhasil dihapus", nil)
+}
+
+// StockPrediction handles GET /api/v1/analytics/stock-prediction.
+func (h *KoffieHandler) StockPrediction(c *gin.Context) {
+	res, err := h.svc.GetStockPrediction(c.Request.Context())
 	if err != nil {
-		handleKoffieError(c, err, "Gagal mereset data demo")
+		handleKoffieError(c, err, "Gagal menghitung prediksi kebutuhan stok")
 		return
 	}
-	response.Success(c, http.StatusOK, "Data demo berhasil direset", data)
+	response.Success(c, http.StatusOK, "Prediksi kebutuhan stok berhasil dihitung", res)
 }
-
